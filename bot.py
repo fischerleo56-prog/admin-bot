@@ -6,6 +6,9 @@ from discord import app_commands
 from dotenv import load_dotenv
 
 load_dotenv()
+
+from web import starte_web  # erst nach load_dotenv importieren
+
 TOKEN = os.getenv("DISCORD_TOKEN")
 # Nur diese User-IDs dürfen den Bot steuern (mit Komma trennen)
 ERLAUBT = {int(x) for x in os.getenv("OWNER_IDS", "").split(",") if x.strip()}
@@ -21,11 +24,14 @@ class NurBesitzer(app_commands.CommandTree):
 
 class AdminBot(discord.Client):
     def __init__(self):
-        super().__init__(intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.members = True  # für die Mitgliederliste im Dashboard
+        super().__init__(intents=intents)
         self.tree = NurBesitzer(self)
 
     async def setup_hook(self):
         await self.tree.sync()
+        await starte_web(self)
 
     async def on_ready(self):
         print(f"Online als {self.user}")
