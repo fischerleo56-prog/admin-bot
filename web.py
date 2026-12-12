@@ -15,6 +15,8 @@ SCHLUESSEL = secrets.token_bytes(32)  # nach einem Neustart neu einloggen
 DAUER = 8 * 3600
 FEHLVERSUCHE: list[float] = []
 
+STATUS = {"online": "Online", "idle": "Abwesend", "dnd": "Nicht stören", "invisible": "Offline (unsichtbar)"}
+
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#14161a;color:#e8e6e3;font:15px/1.5 system-ui,sans-serif}
 main{max-width:960px;margin:auto;padding:16px}a{color:#8ab4ff}
@@ -77,7 +79,26 @@ async def start(request: web.Request):
     bot = request.app["bot"]
     liste = "".join(f'<p><a href="/server/{g.id}">{escape(g.name)}</a> ({g.member_count} Mitglieder)</p>'
                     for g in bot.guilds) or "<p>Der Bot ist noch auf keinem Server.</p>"
-    return seite(f'<h1>Deine Server</h1><div class="box">{liste}</div>')
+    optionen = "".join(
+        f'<option value="{wert}"{" selected" if bot.wunsch_status.value == wert else ""}>{titel}</option>'
+        for wert, titel in STATUS.items())
+    status_box = ('<div class="box"><h2>So wird der Bot angezeigt</h2><form method="post" action="/status">'
+                  f'<input type="hidden" name="csrf" value="{signatur(sitzung(request))}">'
+                  f'<select name="status">{optionen}</select><button>Speichern</button></form></div>')
+    return seite(f'<h1>Deine Server</h1><div class="box">{liste}</div>{status_box}')
+
+
+async def status_setzen(request: web.Request):
+    s = sitzung(request)
+    daten = await request.post()
+    if not s or not hmac.compare_digest(str(daten.get("csrf", "")).encode(), signatur(s).encode()):
+        raise web.HTTPSeeOther("/")
+    wert = str(daten.get("status", ""))
+    if wert in STATUS:
+        bot = request.app["bot"]
+        bot.wunsch_status = discord.Status(wert)
+        await bot.change_presence(status=bot.wunsch_status)
+    raise web.HTTPSeeOther("/")
 
 
 def auswahl(name, objekte, titel):
@@ -214,6 +235,7 @@ async def starte_web(bot: discord.Client):
     app.add_routes([
         web.get("/", start),
         web.post("/login", login),
+        web.post("/status", status_setzen),
         web.get(r"/server/{gid:\d+}", server),
         web.post(r"/server/{gid:\d+}", aktion),
     ])

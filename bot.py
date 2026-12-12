@@ -23,8 +23,9 @@ class AdminBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
         intents.members = True  # für die Mitgliederliste im Dashboard
-        super().__init__(intents=intents)
+        super().__init__(intents=intents, status=discord.Status.invisible)
         self.tree = NurAdmins(self)
+        self.wunsch_status = discord.Status.invisible  # im Dashboard änderbar
 
     async def setup_hook(self):
         for befehl in self.tree.get_commands():
@@ -34,6 +35,7 @@ class AdminBot(discord.Client):
         await starte_web(self)
 
     async def on_ready(self):
+        await self.change_presence(status=self.wunsch_status)  # nach Reconnect wiederherstellen
         print(f"Online als {self.user}")
 
 
@@ -176,7 +178,7 @@ async def fehler(i: discord.Interaction, error: app_commands.AppCommandError):
         await ok(i, text)
 
 
-print("Admin-Bot Version 3 startet", flush=True)
+print("Admin-Bot Version 5 startet", flush=True)
 
 if not TOKEN:
     raise SystemExit("Bitte DISCORD_TOKEN eintragen (Railway: Variables).")
