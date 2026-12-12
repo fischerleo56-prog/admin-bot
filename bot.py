@@ -10,15 +10,12 @@ load_dotenv()
 from web import starte_web  # erst nach load_dotenv importieren
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-# Nur diese User-IDs dürfen den Bot steuern (mit Komma trennen)
-ERLAUBT = {int(x) for x in os.getenv("OWNER_IDS", "").split(",") if x.strip()}
 
-
-class NurBesitzer(app_commands.CommandTree):
+class NurAdmins(app_commands.CommandTree):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if interaction.guild and interaction.user.id in ERLAUBT:
+        if interaction.guild and interaction.permissions.administrator:
             return True
-        await interaction.response.send_message("Keine Berechtigung.", ephemeral=True)
+        await interaction.response.send_message("Nur Admins dürfen das.", ephemeral=True)
         return False
 
 
@@ -27,9 +24,12 @@ class AdminBot(discord.Client):
         intents = discord.Intents.default()
         intents.members = True  # für die Mitgliederliste im Dashboard
         super().__init__(intents=intents)
-        self.tree = NurBesitzer(self)
+        self.tree = NurAdmins(self)
 
     async def setup_hook(self):
+        for befehl in self.tree.get_commands():
+            befehl.default_permissions = discord.Permissions(administrator=True)
+            befehl.guild_only = True
         await self.tree.sync()
         await starte_web(self)
 
@@ -176,7 +176,9 @@ async def fehler(i: discord.Interaction, error: app_commands.AppCommandError):
         await ok(i, text)
 
 
-if not TOKEN or not ERLAUBT:
-    raise SystemExit("Bitte DISCORD_TOKEN und OWNER_IDS in der Datei .env eintragen.")
+print("Admin-Bot Version 3 startet", flush=True)
+
+if not TOKEN:
+    raise SystemExit("Bitte DISCORD_TOKEN eintragen (Railway: Variables).")
 
 bot.run(TOKEN)
